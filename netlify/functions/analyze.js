@@ -53,6 +53,7 @@ Scoring scale (0-100), apply consistently:
 - 61-80: credible strength, evidence is partial
 - 81-100: clear, defensible strength with obvious supporting evidence
 
+Every score MUST be an integer between 0 and 100 (for example: 70, 45, 85). Never return single-digit scores like 6 or 7.
 startupDifficulty: HIGH means HARDER to start.
 competition: HIGH means a MORE FAVOURABLE competitive position.
 
@@ -135,9 +136,20 @@ function normalize(raw) {
 
   const out = {};
 
+  const rawScores = SCORE_FIELDS.map((field) => Number(raw[field]));
+  const isTenScale =
+    rawScores.length > 0 &&
+    rawScores.every((s) => Number.isFinite(s) && s <= 10) &&
+    rawScores.some((s) => s > 0);
+
   for (const field of SCORE_FIELDS) {
-    const n = Math.round(Number(raw[field]));
-    out[field] = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50;
+    let n = Math.round(Number(raw[field]));
+    if (!Number.isFinite(n)) {
+      n = 50;
+    } else if (isTenScale) {
+      n = n * 10;
+    }
+    out[field] = Math.min(100, Math.max(0, n));
   }
 
   out.verdict = VERDICTS.includes(raw.verdict) ? raw.verdict : "VALIDATE FIRST";
@@ -285,10 +297,10 @@ export default async (req) => {
 };
 
 export const config = {
-  path: "/api/analyze",
+  path: ["/api/analyze", "/.netlify/functions/analyze"],
   rateLimit: {
-    windowSize: 3600,
-    windowLimit: 10,
+    windowSize: 60,
+    windowLimit: 30,
     aggregateBy: "ip",
   },
 };

@@ -15,24 +15,57 @@ function App() {
     setError("");
 
     try {
-      const response = await fetch("/.netlify/functions/analyze", {
+      const response = await fetch("/api/analyze", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ idea }),
+        body: JSON.stringify({ idea: idea.trim() }),
       });
 
-      const data = await response.json();
+      let data = null;
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+      } else {
+        const text = await response.text().catch(() => "");
+        if (text) {
+          try {
+            data = JSON.parse(text);
+          } catch {
+            // Not JSON
+          }
+        }
+      }
 
       if (!response.ok) {
-        throw new Error(data.error || "Something went wrong");
+        if (response.status === 429) {
+          throw new Error(
+            data?.error || "Rate limit reached. Please wait a moment before trying again."
+          );
+        }
+        if (response.status === 502 || response.status === 503 || response.status === 504) {
+          throw new Error(
+            data?.error || "The AI analysis service is temporarily busy. Please try again in a few moments."
+          );
+        }
+        throw new Error(
+          data?.error || `Analysis request failed (status ${response.status}). Please try again.`
+        );
+      }
+
+      if (!data) {
+        throw new Error("Unable to parse the analysis response. Please try again.");
       }
 
       setResult(data);
 
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "An unexpected error occurred while analyzing the idea.");
     } finally {
       setLoading(false);
     }
