@@ -57,6 +57,20 @@ export default async (req) => {
   } catch (error) {
     console.error(error);
 
+    if (error?.status === 429 || error?.code === "insufficient_quota") {
+      return new Response(
+        JSON.stringify({
+          error: "The AI service is temporarily unavailable (quota exceeded). Please try again later.",
+        }),
+        {
+          status: 503,
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
+    }
+
     return new Response(
       JSON.stringify({
         error: "Unable to analyze the business idea.",
